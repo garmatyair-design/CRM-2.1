@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>CRM Agenda Profesional — v2</title>
+
+<!-- Librerías: Chart.js y SheetJS (XLSX) -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+<style>
+  body { font-family: Inter, Arial, sans-serif; background:#f5f7fa; margin:0; }
+  header { background:#1F4E78; color:#fff; padding:18px 20px; font-size:20px; font-weight:700; text-align:center; }
+  .container{ max-width:1300px; margin:20px auto; padding:0 12px; }
+  .grid { display:grid; grid-template-columns: 1fr 420px; gap:18px; align-items:start; }
+  .card { background:#fff; border-radius:8px; padding:16px; box-shadow:0 2px 8px rgba(0,0,0,0.08); }
+  h2{ margin:0 0 12px 0; font-size:16px; color:#163959; }
+  label{ font-size:13px; color:#374151; display:block; margin-bottom:6px; }
+  input, select { width:100%; padding:8px 10px; border-radius:6px; border:1px solid #d1d5db; box-sizing:border-box; }
+  .row { display:flex; gap:10px; }
+  .row > div { flex:1; }
+  button{ background:#1F4E78; color:#fff; border:none; padding:10px 12px; border-radius:6px; cursor:pointer; }
+  button.secondary{ background:#6b7280; }
+  table{ width:100%; border-collapse:collapse; margin-top:12px; font-size:13px; }
+  th{ background:#1F4E78; color:#fff; padding:8px; text-align:left; font-weight:600; }
+  td{ padding:8px; border-bottom:1px solid #eee; vertical-align:middle; }
+  .kpis{ display:flex; gap:12px; margin-bottom:12px; }
+  .kpi{ flex:1; background:#ffffff; padding:12px; border-radius:8px; text-align:center; box-shadow:0 1px 4px rgba(0,0,0,0.05); }
+  .kpi .v{ font-size:20px; font-weight:700; color:#0b6fa4; margin-top:6px; }
+  .controls{ display:flex; gap:8px; margin-top:10px; }
+  .small{ font-size:12px; padding:6px 8px; }
+  .actions { display:flex; gap:8px; margin-top:10px; }
+  .flex-col{ display:flex; flex-direction:column; gap:8px; }
+  @media (max-width:1000px){ .grid{ grid-template-columns: 1fr; } .card{ padding:12px; } }
+</style>
+</head>
+<body>
+<header>CRM / Agenda Profesional — v2 (Export & Dashboard)</header>
+
+<div class="container">
+  <div class="grid">
+    <!-- Left: Form + Table -->
+    <div>
+      <div class="card">
+        <h2>Nueva Actividad</h2>
+        <div class="row">
+          <div>
+            <label>Fecha</label>
+            <input id="fecha" type="date">
+          </div>
+          <div>
+            <label>Proyecto</label>
+            <input id="proyecto" type="text" placeholder="Nombre del proyecto">
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <div>
+            <label>Actividad</label>
+            <input id="actividad" type="text" placeholder="Descripción breve">
+          </div>
+          <div>
+            <label>Valor Estimado (MXN)</label>
+            <input id="valor" type="number" min="0" step="0.01" placeholder="0.00">
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:8px;">
+          <div>
+            <label>Estatus Proyecto</label>
+            <select id="estatusProyecto">
+              <option>Prospecto</option>
+              <option>Negociación</option>
+              <option>Ganado</option>
+              <option>Perdido</option>
+              <option>On Hold</option>
+            </select>
+          </div>
+          <div>
+            <label>Probabilidad (%)</label>
+            <input id="prob" type="number" min="0" max="100" step="1" placeholder="70">
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:8px;">
+          <div>
+            <label>Tipo de Trabajo</label>
+            <select id="tipo">
+              <option>Administrativo</option><option>Revisión</option><option>Seguimiento</option>
+              <option>Cierre</option><option>Planeación</option><option>Implementación</option>
+              <option>Soporte</option><option>Otro</option>
+            </select>
+          </div>
+          <div>
+            <label>Modo</label>
+            <select id="modo">
+              <option>Oficina</option><option>Campo</option><option>Videollamada</option><option>Llamada</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-top:8px;">
+          <label>Status Tarea</label>
+          <select id="status">
+            <option>To Do</option><option>In Progress</option><option>Blocked</option><option>Done</option>
+          </select>
+        </div>
+
+        <div style="margin-top:8px;">
+          <label>Notas</label>
+          <input id="notas" type="text" placeholder="Observaciones">
+        </div>
+
+        <div class="actions">
+          <button onclick="agregar()">Agregar</button>
+          <button class="secondary" onclick="limpiarCampos()">Limpiar</button>
+          <button class="small" onclick="exportarExcel()">Exportar a Excel</button>
+          <button class="small" onclick="exportarCSV()">Exportar CSV</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px;">
+        <h2>Actividades Registradas</h2>
+
+        <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">
+          <label style="width:90px;">Filtrar por:</label>
+          <select id="filterStatus" onchange="aplicarFiltros()"><option value="">— Status —</option>
+            <option>To Do</option><option>In Progress</option><option>Blocked</option><option>Done</option>
+          </select>
+          <select id="filterModo" onchange="aplicarFiltros()"><option value="">— Modo —</option>
+            <option>Oficina</option><option>Campo</option><option>Videollamada</option><option>Llamada</option>
+          </select>
+          <input id="q" placeholder="Buscar texto..." style="flex:1;padding:8px;border-radius:6px;border:1px solid #d1d5db" oninput="aplicarFiltros()">
+          <button class="small" onclick="vaciarTodo()" title="Eliminar todos los registros">Vaciar</button>
+        </div>
+
+        <div style="overflow:auto; max-height:420px;">
+          <table id="tabla">
+            <thead>
+              <tr>
+                <th>Fecha</th><th>Proyecto</th><th>Actividad</th><th>Estatus</th><th>Prob%</th>
+                <th>Valor</th><th>Pipeline</th><th>Tipo</th><th>Modo</th><th>Status</th><th>Acc.</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Dashboard -->
+    <div>
+      <div class="card">
+        <h2>Indicadores & Export</h2>
+        <div class="kpis">
+          <div class="kpi"><div>Tareas Totales</div><div class="v" id="kpiTotal">0</div></div>
+          <div class="kpi"><div>Completadas</div><div class="v" id="kpiDone">0</div></div>
+          <div class="kpi"><div>Cumplimiento</div><div class="v" id="kpiRate">0%</div></div>
+          <div class="kpi"><div>Pipeline (MXN)</div><div class="v" id="kpiPipe
